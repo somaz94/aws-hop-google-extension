@@ -83,6 +83,7 @@ Detection relies on console internals that AWS does not document. If the guard s
 - Every host name resolves to a local HTTPS server with a throwaway certificate, so `*.console.aws.amazon.com` serves mock console pages and the sign-in URLs the popup opens never leave the machine
 - The browser is driven over the DevTools protocol with Node's built-in `WebSocket`, so the test adds no dependency
 - It needs Node 22 or later and `openssl`
+- CI's Chrome for Testing runs in en-US, while a local one follows the macOS system language, so a race that shows only when the English text satisfies a check passes locally. To reproduce it on macOS: `defaults write com.google.chrome.for.testing AppleLanguages -array en-US`, run `make e2e`, then `defaults delete com.google.chrome.for.testing AppleLanguages`. The key applies only to the Chrome for Testing bundle. `--lang=en-US` is ignored on macOS, and `-AppleLanguages (en-US)` on the command line makes headless Chrome exit with "Multiple targets are not supported". (Learned 2026-10-28.)
 
 The mock pages stand in for the console's navigation data and header markup, so a pass says the extension is wired correctly, not that AWS still renders its console the same way. That part is checked by hand on a real console; see the README's account guard section for what the label shows and how to read where an account was detected from.
 
@@ -137,6 +138,8 @@ make package     # writes dist/aws-hop.zip
 ```
 
 Upload the ZIP in the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole). The screenshots in `store/screenshots/` and the Korean listing text in `store/listing-ko.txt` come from `make store-screenshots` and [DESCRIPTION.md](DESCRIPTION.md). The listing text, the Privacy tab answers (single purpose, one justification per permission, data usage) and the reviewer test instructions are in [DESCRIPTION.md](DESCRIPTION.md); keep them in step with the Permissions table in the README. Link [Privacy](PRIVACY.md) as the privacy policy.
+
+`make bump-version` updates `manifest.json` and `package.json` only; bump the two version fields in `package-lock.json` in the same commit. Do not upload a new package while a version is in review: a new submission restarts that review, so wait until the store shows the previous version live. (Learned 2026-10-28 / 2026-11-02.)
 
 <br/>
 

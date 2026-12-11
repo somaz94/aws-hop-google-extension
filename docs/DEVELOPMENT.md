@@ -139,7 +139,7 @@ make package     # writes dist/aws-hop.zip
 
 Upload the ZIP in the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole). The screenshots in `store/screenshots/` and the Korean listing text in `store/listing-ko.txt` come from `make store-screenshots` and [DESCRIPTION.md](DESCRIPTION.md). The listing text, the Privacy tab answers (single purpose, one justification per permission, data usage) and the reviewer test instructions are in [DESCRIPTION.md](DESCRIPTION.md); keep them in step with the Permissions table in the README. Link [Privacy](PRIVACY.md) as the privacy policy.
 
-`make bump-version` updates `manifest.json` and `package.json` only; bump the two version fields in `package-lock.json` in the same commit. Do not upload a new package while a version is in review: a new submission restarts that review, so wait until the store shows the previous version live. (Learned 2026-10-28 / 2026-11-02.)
+`make bump-version` updates `manifest.json`, `package.json` and both version fields of `package-lock.json`. Do not upload a new package while a version is in review: a new submission restarts that review, so wait until the store shows the previous version live. (Learned 2026-10-28 / 2026-11-02.)
 
 <br/>
 

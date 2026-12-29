@@ -2,6 +2,32 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.4.1](https://github.com/somaz94/aws-hop-google-extension/compare/v0.4.0...v0.4.1) (2026-12-29)
+
+### Bug Fixes
+
+- write SSO profiles as SSO in the CLI import command ([4452133](https://github.com/somaz94/aws-hop-google-extension/commit/445213304f3222e34fae34dbcd4d25ce0427259e))
+- keep IAM user and SSO entries of one account apart ([35fb67c](https://github.com/somaz94/aws-hop-google-extension/commit/35fb67cafb738dec43eb9bd82c7c5b648deb0d70))
+- bump package-lock.json versions in bump-version.sh ([e169adb](https://github.com/somaz94/aws-hop-google-extension/commit/e169adb35d9d185721166a323ebcca9f3b1f7f34))
+
+### Documentation
+
+- add the en-US e2e repro and store submission rules ([c72ba78](https://github.com/somaz94/aws-hop-google-extension/commit/c72ba78b83c05a0eb3517f436b067f1f22cb0d55))
+
+### Continuous Integration
+
+- run PR checks on pull_request and drop the PR greeting ([86a5e1a](https://github.com/somaz94/aws-hop-google-extension/commit/86a5e1a266a2ada7b1a52a7b8118ce39c59839ef))
+
+### Chores
+
+- bump version to 0.4.1 ([f3dbf8c](https://github.com/somaz94/aws-hop-google-extension/commit/f3dbf8c5fa0db0687b4f29249630a774eedbc581))
+
+### Contributors
+
+- somaz
+
+<br/>
+
 ## [v0.4.0](https://github.com/somaz94/aws-hop-google-extension/compare/v0.3.0...v0.4.0) (2026-11-02)
 
 ### Features

@@ -1,15 +1,31 @@
-// Each script prints one importable `[profile]` block per AWS CLI profile whose account STS can read.
+// Each script prints one importable `[profile]` block per AWS CLI profile: an SSO profile's own settings, else the
+// account STS reads. Without the portal URL (CLI versions before `--sso-session`) the importer says what is missing.
 const SCRIPTS = Object.freeze({
   posix: [
     'for p in $(aws configure list-profiles); do',
-    '  id=$(aws sts get-caller-identity --profile "$p" --query Account --output text 2>/dev/null) || continue',
-    `  printf '[profile %s]\\naws_account_id = %s\\n\\n' "$p" "$id"`,
+    '  if id=$(aws configure get sso_account_id --profile "$p" 2>/dev/null); then',
+    '    role=$(aws configure get sso_role_name --profile "$p" 2>/dev/null)',
+    '    session=$(aws configure get sso_session --profile "$p" 2>/dev/null)',
+    '    url=$(aws configure get sso_start_url --profile "$p" 2>/dev/null || aws configure get sso_start_url --sso-session "$session" 2>/dev/null)',
+    `    printf '[profile %s]\\nsso_start_url = %s\\nsso_account_id = %s\\nsso_role_name = %s\\n\\n' "$p" "$url" "$id" "$role"`,
+    '  elif id=$(aws sts get-caller-identity --profile "$p" --query Account --output text 2>/dev/null); then',
+    `    printf '[profile %s]\\naws_account_id = %s\\n\\n' "$p" "$id"`,
+    '  fi',
     'done',
   ],
   powershell: [
     'aws configure list-profiles | ForEach-Object {',
-    '  $id = aws sts get-caller-identity --profile $_ --query Account --output text 2>$null',
-    '  if ($LASTEXITCODE -eq 0) { "[profile $_]`naws_account_id = $id`n" }',
+    '  $id = aws configure get sso_account_id --profile $_ 2>$null',
+    '  if ($id) {',
+    '    $role = aws configure get sso_role_name --profile $_ 2>$null',
+    '    $session = aws configure get sso_session --profile $_ 2>$null',
+    '    $url = aws configure get sso_start_url --profile $_ 2>$null',
+    '    if (-not $url) { $url = aws configure get sso_start_url --sso-session "$session" 2>$null }',
+    '    "[profile $_]`nsso_start_url = $url`nsso_account_id = $id`nsso_role_name = $role`n"',
+    '  } else {',
+    '    $id = aws sts get-caller-identity --profile $_ --query Account --output text 2>$null',
+    '    if ($LASTEXITCODE -eq 0) { "[profile $_]`naws_account_id = $id`n" }',
+    '  }',
     '}',
   ],
 });

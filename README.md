@@ -124,7 +124,7 @@ Profiles that sign in to the same place are imported once. When `default`, `shop
 
 An account can be in the list under more than one sign-in method, so importing your SSO profiles next to the IAM user sign-ins you already have keeps both. The new entry copies the tag, group, color and protection of the one for the same account ID, and where the two have the same name, the console menu and the address bar add the method: `aws shop sso` opens the SSO one.
 
-Profiles that only hold access keys carry no account ID. The Import section has a command that looks every profile's account up with `aws sts get-caller-identity` and writes it in the import format: a shell loop for macOS and Linux, a PowerShell one for Windows, picked for your system and switchable. On macOS and Windows the result goes straight to the clipboard; paste it and merge.
+Profiles that only hold access keys carry no account ID. For those, the Import section has a command that looks each profile's account up with `aws sts get-caller-identity`, or takes the portal URL and permission set of an SSO profile from your configuration, and writes it in the import format: a shell loop for macOS and Linux, a PowerShell one for Windows, picked for your system and switchable. On macOS and Windows the result goes straight to the clipboard; paste it and merge.
 
 ```ini
 [sso-session corp]

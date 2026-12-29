@@ -4,14 +4,31 @@ import { accountIdCommand, CLI_SHELLS, getShell, shellForPlatform } from '../src
 import { importProfiles } from '../src/importers/index.js';
 import { LANGUAGES, catalog } from '../src/i18n/index.js';
 
-// Every profile but `expired` resolves to one account, so only `shop` should import.
+// `default`, `shop` and `terraform-shop` resolve to one account, so only `shop` should import; STS cannot read `expired`.
+// `corp` keeps its portal URL in an sso-session, `legacy` in the profile, and `no-portal` has none to be found.
+const PROFILES = ['default', 'shop', 'terraform-shop', 'expired', 'corp', 'legacy', 'no-portal'];
+const ANSWERS = {
+  ...Object.fromEntries(['default', 'shop', 'terraform-shop'].map((name) => [`sts get-caller-identity --profile ${name} --query Account --output text`, '111122223333'])),
+  'configure get sso_account_id --profile corp': '444455556666',
+  'configure get sso_role_name --profile corp': 'Admin',
+  'configure get sso_session --profile corp': 'corp-session',
+  'configure get sso_start_url --sso-session corp-session': 'https://example.awsapps.com/start',
+  'configure get sso_account_id --profile legacy': '777788889999',
+  'configure get sso_role_name --profile legacy': 'ReadOnly',
+  'configure get sso_start_url --profile legacy': 'https://legacy.awsapps.com/start',
+  'configure get sso_account_id --profile no-portal': '222233334444',
+  'configure get sso_role_name --profile no-portal': 'Admin',
+};
 const RUNNERS = {
   posix: {
     interpreters: [['bash', ['-c']], ['zsh', ['-c']]],
     fakes: (clipboard) => [
       'aws() {',
-      `  if [ "$1" = configure ]; then printf 'default\\nshop\\nterraform-shop\\nexpired\\n'; return; fi`,
-      '  case "$4" in default|shop|terraform-shop) echo 111122223333 ;; *) return 255 ;; esac',
+      '  case "$*" in',
+      `    'configure list-profiles') printf '%s\\n' ${PROFILES.join(' ')} ;;`,
+      ...Object.entries(ANSWERS).map(([args, answer]) => `    '${args}') echo '${answer}' ;;`),
+      '    *) return 255 ;;',
+      '  esac',
       '}',
       clipboard ? `${clipboard}() { cat; }` : '',
     ],
@@ -20,8 +37,12 @@ const RUNNERS = {
     interpreters: [['pwsh', ['-NoProfile', '-NonInteractive', '-Command']]],
     fakes: (clipboard) => [
       'function aws {',
-      `  if ($args[0] -eq 'configure') { 'default', 'shop', 'terraform-shop', 'expired'; return }`,
-      `  if ($args[3] -in 'default', 'shop', 'terraform-shop') { $global:LASTEXITCODE = 0; '111122223333' } else { $global:LASTEXITCODE = 255 }`,
+      '  $global:LASTEXITCODE = 0',
+      '  switch ("$args") {',
+      `    'configure list-profiles' { ${PROFILES.map((name) => `'${name}'`).join(', ')} }`,
+      ...Object.entries(ANSWERS).map(([args, answer]) => `    '${args}' { '${answer}' }`),
+      '    default { $global:LASTEXITCODE = 255 }',
+      '  }',
       '}',
       clipboard ? `function ${clipboard} { process { $_ } }` : '',
     ],
@@ -73,22 +94,12 @@ describe('shellForPlatform', () => {
 });
 
 describe('accountIdCommand', () => {
-  test('macOS loops in POSIX shell and pipes into pbcopy', () => {
-    expect(accountIdCommand('macos').split('\n')).toEqual([
-      'for p in $(aws configure list-profiles); do',
-      '  id=$(aws sts get-caller-identity --profile "$p" --query Account --output text 2>/dev/null) || continue',
-      `  printf '[profile %s]\\naws_account_id = %s\\n\\n' "$p" "$id"`,
-      'done | pbcopy',
-    ]);
-  });
-
-  test('Windows loops in PowerShell and pipes into Set-Clipboard', () => {
-    expect(accountIdCommand('windows').split('\n')).toEqual([
-      'aws configure list-profiles | ForEach-Object {',
-      '  $id = aws sts get-caller-identity --profile $_ --query Account --output text 2>$null',
-      '  if ($LASTEXITCODE -eq 0) { "[profile $_]`naws_account_id = $id`n" }',
-      '} | Set-Clipboard',
-    ]);
+  test.each([
+    ['macos', 'for p in $(aws configure list-profiles); do', 'done | pbcopy'],
+    ['windows', 'aws configure list-profiles | ForEach-Object {', '} | Set-Clipboard'],
+  ])('%s loops over the profiles and pipes into its clipboard', (id, first, last) => {
+    const lines = accountIdCommand(id).split('\n');
+    expect([lines[0], lines.at(-1)]).toEqual([first, last]);
   });
 
   test('Linux prints instead of copying', () => {
@@ -97,13 +108,17 @@ describe('accountIdCommand', () => {
 
   const cases = CLI_SHELLS.flatMap((shell) => RUNNERS[shell.syntax].interpreters.map(([interpreter, args]) => [shell.id, interpreter, shell, args]));
 
-  test.each(cases)('%s output from %s imports as one account per target', (id, interpreter, shell, args) => {
+  test.each(cases)('%s output from %s imports as one account per target, SSO profiles as SSO', (id, interpreter, shell, args) => {
     const output = run(shell, interpreter, args);
     if (output === null) return;
     for (const text of [output, output.replace(/\n/g, '\r\n')]) {
       const { profiles, skipped } = importProfiles(text, { idFactory: () => 'id' });
-      expect(profiles.map((p) => [p.name, p.fields.account])).toEqual([['shop', '111122223333']]);
-      expect(skipped.map((s) => s.name)).toEqual(['default', 'terraform-shop']);
+      expect(profiles.map((p) => [p.name, p.provider, p.fields.account ?? [p.fields.startUrl, p.fields.accountId, p.fields.roleName]])).toEqual([
+        ['shop', 'iam-user', '111122223333'],
+        ['corp', 'sso', ['https://example.awsapps.com/start', '444455556666', 'Admin']],
+        ['legacy', 'sso', ['https://legacy.awsapps.com/start', '777788889999', 'ReadOnly']],
+      ]);
+      expect(skipped.map((s) => s.name)).toEqual(['no-portal', 'default', 'terraform-shop']);
     }
   }, 30000);
 });

@@ -46,8 +46,12 @@ export function createSessionStore({ area = globalThis.chrome?.storage?.local, n
       const items = await area.get(profileIds.map(sessionKey));
       return new Set(profileIds.filter((id) => isLive(items[sessionKey(id)])));
     },
+    /** A session is signed in one way at a time, so the profile seen in it last takes it over from any other. */
     async remember(profileId, origin) {
       if (typeof profileId !== 'string' || !profileId || !origin) return;
+      const items = await area.get(null);
+      const stale = Object.keys(items).filter((key) => key.startsWith(SESSION_PREFIX) && key !== sessionKey(profileId) && items[key]?.origin === origin);
+      if (stale.length) await area.remove(stale);
       await area.set({ [sessionKey(profileId)]: { origin, seenAt: now() } });
     },
   };

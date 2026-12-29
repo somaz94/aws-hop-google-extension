@@ -1,5 +1,5 @@
 import { describe, test, expect } from '@jest/globals';
-import { matchProfile, normalizeRoleName } from '../src/lib/match.js';
+import { matchProfile, normalizeRoleName, resolveProfile } from '../src/lib/match.js';
 import { normalizeProfile } from '../src/lib/profile.js';
 import {
   filterProfiles, groupProfiles, invertsTarget, moveSelection, needsConfirmation, pickerKey, popupSections, resolveOpenTarget,
@@ -48,6 +48,30 @@ describe('matchProfile', () => {
   test('without a usable role the first candidate wins', () => {
     expect(matchProfile(all, { accounts: ['111122223333'], role: null })).toBe(shopProdAdmin);
     expect(matchProfile(all, { accounts: ['111122223333'], role: 'Other' })).toBe(shopProdAdmin);
+  });
+});
+
+describe('one account under IAM user sign-in and SSO', () => {
+  const iam = make({ name: 'shop', provider: 'iam-user', fields: { account: '111122223333' } });
+  const sso = make({ name: 'shop', provider: 'sso', fields: { startUrl: 'https://example.awsapps.com/start', accountId: '111122223333', roleName: 'Admin' } });
+  const saml = make({ name: 'shop saml', provider: 'custom-url', fields: { url: 'https://idp.example.com/aws', accountId: '111122223333' } });
+  const seen = (role) => ({ accounts: ['111122223333'], role });
+
+  test.each([['IAM first', [iam, sso]], ['SSO first', [sso, iam]]])('%s: the session decides, not the list order', (_, profiles) => {
+    expect(resolveProfile(profiles, seen('jane'))).toEqual({ profile: iam, certain: true });
+    expect(resolveProfile(profiles, seen('AWSReservedSSO_Admin_0123abcd'))).toEqual({ profile: sso, certain: true });
+  });
+
+  test('is not certain without a role, with a permission set nobody listed, or with two profiles that name no role', () => {
+    expect(resolveProfile([sso, iam], seen(null))).toEqual({ profile: sso, certain: false });
+    expect(resolveProfile([sso, iam], seen('AWSReservedSSO_Billing_0123abcd')).certain).toBe(false);
+    expect(resolveProfile([iam, saml, sso], seen('jane'))).toEqual({ profile: iam, certain: false });
+  });
+
+  test('a lone profile is certain, and no match never is', () => {
+    expect(resolveProfile([iam], seen(null))).toEqual({ profile: iam, certain: true });
+    expect(resolveProfile([], seen('jane'))).toEqual({ profile: null, certain: false });
+    expect(resolveProfile([iam], null)).toEqual({ profile: null, certain: false });
   });
 });
 

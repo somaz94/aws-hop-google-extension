@@ -1,5 +1,5 @@
 import { t } from '../i18n/index.js';
-import { normalizeProfile, profileTarget, validateProfile } from '../lib/profile.js';
+import { normalizeProfile, profileAccount, profileTarget, validateProfile } from '../lib/profile.js';
 import { looksLikeAesr, profilesFromAesr } from './aesr.js';
 import { profilesFromAwsConfig } from './awsConfig.js';
 import { profilesFromJson } from './json.js';
@@ -85,10 +85,19 @@ function keepEdits(current, incoming) {
   };
 }
 
+/** The profile in `profiles` for the same AWS account as `profile`, the one with the same name first; undefined when there is none. */
+function sameAccountAs(profiles, profile) {
+  const account = profileAccount(profile);
+  if (!account) return undefined;
+  const siblings = profiles.filter((other) => profileAccount(other) === account);
+  return siblings.find((other) => other.name.toLowerCase() === profile.name.toLowerCase()) ?? siblings[0];
+}
+
 /**
  * Incoming profiles replace existing ones with the same id, or else the same sign-in method and name.
  * One that signs in to the same place as an existing profile under another name is left out and
- * reported in `existing`, so importing the same config twice never doubles the list. `outcomes` says,
+ * reported in `existing`, so importing the same config twice never doubles the list. A second sign-in
+ * method for an account in the list copies its tag, color, group and protection. `outcomes` says,
  * per incoming profile and in its order, what happened to it: `added`, `updated` or `exists` (with `as`).
  */
 export function mergeProfiles(current, incoming) {
@@ -115,7 +124,8 @@ export function mergeProfiles(current, incoming) {
       byId.set(profile.id, merged.length);
       byKey.set(naturalKey(profile), merged.length);
       byTarget.set(profileTarget(profile), profile);
-      merged.push(profile);
+      const sibling = sameAccountAs(current, profile);
+      merged.push(sibling ? { ...keepEdits(sibling, profile), id: profile.id } : profile);
       added += 1;
       outcomes.push({ profile, status: 'added' });
     }

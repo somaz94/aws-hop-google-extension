@@ -1,6 +1,6 @@
 import { applyLanguageSetting, t } from '../i18n/index.js';
 import { openProfile } from '../lib/open.js';
-import { profileLabel } from '../lib/profile.js';
+import { methodHint, profileLabel } from '../lib/profile.js';
 import { filterProfiles, resolveOpenTarget } from '../lib/search.js';
 
 export const SUGGEST_MAX = 6;
@@ -9,6 +9,9 @@ const XML = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&apo
 // Chrome parses suggestion descriptions as XML, so every account value is escaped.
 const escapeXml = (text) => String(text).replace(/[&<>"']/g, (char) => XML[char]);
 
+/** What picking `profile` puts in the address bar: its name, with the sign-in method when another account shares that name. */
+const pickText = (profile, profiles) => [profile.name, methodHint(profile, profiles)].filter(Boolean).join(' ');
+
 /**
  * What Enter opens: an exact name first, otherwise the top match. With confirmation on, a protected
  * account opens only by its exact name, which picking it from the suggestions also gives.
@@ -16,26 +19,27 @@ const escapeXml = (text) => String(text).replace(/[&<>"']/g, (char) => XML[char]
 export function resolveOmnibox(profiles, text, settings) {
   const query = text.trim().toLowerCase();
   if (!query) return { profile: null, blocked: null };
-  const exact = profiles.find((profile) => profile.name.toLowerCase() === query);
+  const exact = profiles.find((profile) => pickText(profile, profiles).toLowerCase() === query)
+    ?? profiles.find((profile) => profile.name.toLowerCase() === query);
   const profile = exact ?? filterProfiles(profiles, query)[0] ?? null;
   if (profile && !exact && settings.confirmGuarded && profile.guarded) return { profile: null, blocked: profile };
   return { profile, blocked: null };
 }
 
 /** The first omnibox line, which says what Enter will do. */
-export function defaultDescription(text, { profile, blocked }) {
+export function defaultDescription(text, { profile, blocked }, profiles = []) {
   if (!text.trim()) return escapeXml(t('omnibox.prompt'));
   if (blocked) return escapeXml(t('omnibox.protected', { name: blocked.name }));
   if (!profile) return escapeXml(t('omnibox.none'));
-  return escapeXml(t('omnibox.open', { name: profileLabel(profile) }));
+  return escapeXml(t('omnibox.open', { name: profileLabel(profile, profiles) }));
 }
 
-/** Suggestions to pick from; the content is the account name, so picking one opens exactly that account. */
+/** Suggestions to pick from; the content names one account only, so picking one opens exactly that account. */
 export function omniboxSuggestions(profiles, text, limit = SUGGEST_MAX) {
   if (!text.trim()) return [];
   return filterProfiles(profiles, text).slice(0, limit).map((profile) => ({
-    content: profile.name,
-    description: `<match>${escapeXml(profileLabel(profile))}</match>${profile.guarded ? ` <dim>${escapeXml(t('popup.guarded'))}</dim>` : ''}`,
+    content: pickText(profile, profiles),
+    description: `<match>${escapeXml(profileLabel(profile, profiles))}</match>${profile.guarded ? ` <dim>${escapeXml(t('popup.guarded'))}</dim>` : ''}`,
   }));
 }
 
@@ -49,7 +53,7 @@ export function createOmnibox({ store, recent, sessions, landings, tabs, omnibox
   return {
     async onInputChanged(text, suggest) {
       const { profiles, settings } = await load();
-      omnibox.setDefaultSuggestion({ description: defaultDescription(text, resolveOmnibox(profiles, text, settings)) });
+      omnibox.setDefaultSuggestion({ description: defaultDescription(text, resolveOmnibox(profiles, text, settings), profiles) });
       suggest(omniboxSuggestions(profiles, text));
     },
 

@@ -731,6 +731,31 @@ async function run(cdp) {
   await searchList('');
   await storedBecome([['shop-prod', '', true], ['shop-dev', '', false], ['data-sso', '', false]], 'the cleanup');
 
+  console.log('One account under IAM user sign-in and SSO');
+  const twin = await importAccounts(options, '[profile data-sso]\naws_account_id = 777788889999');
+  check('importing the other sign-in method keeps both', [twin.result, twin.rows], ['Added 1, updated 0, 0 already in the list.', ['shop-prod', 'shop-dev', 'data-sso', 'data-sso']]);
+  await options.eval(`document.getElementById('import-text').value = ''`);
+  const sessionsByMethod = () => options.eval(`Promise.all([chrome.storage.local.get(null), chrome.storage.sync.get(null)])
+    .then(([local, sync]) => Object.fromEntries(sync.profileOrder.map((id) => sync['profile:' + id]).filter((p) => p.name === 'data-sso').map((p) => [p.provider, local['session:' + p.id]?.origin ?? null])))`);
+  const IAM_SESSION = 'https://777788889999-wxyz5678.us-east-1.console.aws.amazon.com';
+  const signedInAs = (origin, user) => cdp.open(`${origin}/console/home?delay=800&nav=${encodeURIComponent(JSON.stringify({ loginDisplayNameAccount: '777788889999', loginDisplayNameUser: user }))}`);
+  const iamTab = await signedInAs(IAM_SESSION, 'jane');
+  const ssoTab = await signedInAs(SESSION, 'AWSReservedSSO_ReadOnly_0123abcd4567ef89/jane');
+  const bothSessions = { sso: SESSION, 'iam-user': IAM_SESSION };
+  check('each method keeps its own console session', await waitFor(async () => {
+    const found = await sessionsByMethod();
+    return JSON.stringify(found) === JSON.stringify(bothSessions) ? found : null;
+  }, 'both sessions').catch(() => sessionsByMethod()), bothSessions);
+  const twinRows = await ssoTab.eval(`(async () => {
+    const root = document.querySelector('aws-hop-guard').shadowRoot;
+    root.querySelector('.pill').click();
+    for (let i = 0; i < 40 && !root.querySelector('.menu'); i += 1) await new Promise((r) => setTimeout(r, 50));
+    return [...root.querySelectorAll('.menu .row')].map((row) => [row.querySelector('.name').textContent, row.querySelector('.meta').textContent].filter(Boolean).join(' / ')).filter((row) => row.includes('data-sso'));
+  })()`);
+  check('and the console menu tells them apart, with the tag carried over', twinRows, ['test · data-sso · SSO / current', 'test · data-sso · IAM']);
+  await iamTab.close();
+  await ssoTab.close();
+
   console.log('Korean');
   await choose(options, 'setting-language', 'ko');
   check('the options page switches without a reload', await waitFor(() => options.eval(`document.querySelector('[data-i18n="options.accounts"]').textContent === '계정' && document.title`), 'Korean options').catch(() => null), 'AWS Hop 설정');

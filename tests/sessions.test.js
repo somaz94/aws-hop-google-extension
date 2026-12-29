@@ -72,11 +72,19 @@ describe('createSessionStore and openUrlFor', () => {
     const { clock, storage, sessions } = setup({ 'session:old': ORIGIN });
     await sessions.remember('prod', ORIGIN);
     clock.now += SESSION_MAX_MS - 1;
-    await sessions.remember('sso', ORIGIN);
+    await sessions.remember('sso', 'https://777788889999-zz.us-east-1.console.aws.amazon.com');
     expect([...await sessions.liveIds(['prod', 'sso', 'old', 'none'])]).toEqual(['prod', 'sso']);
     clock.now += 1;
     expect([...await sessions.liveIds(['prod', 'sso'])]).toEqual(['sso']);
     expect(Object.keys(storage.data).sort()).toEqual(['session:old', 'session:prod', 'session:sso']);
+  });
+
+  test('a session belongs to the profile seen in it last, so an account kept under two methods never opens the other one', async () => {
+    const { storage, sessions } = setup({ recentProfiles: ['prod'] });
+    await sessions.remember('prod', ORIGIN);
+    await sessions.remember('prod-sso', ORIGIN);
+    expect(storage.data).toEqual({ recentProfiles: ['prod'], 'session:prod-sso': { origin: ORIGIN, seenAt: 1_000_000 } });
+    expect(await openUrlFor(iam, sessions)).toBe('https://111122223333.signin.aws.amazon.com/console');
   });
 
   test('drops an entry in an older shape', async () => {

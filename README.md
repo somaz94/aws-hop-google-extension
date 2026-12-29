@@ -71,7 +71,7 @@ The account is read from the first source that answers, in this order:
 
 The first two are not public AWS interfaces. If AWS changes the console header, the guard falls back to the address, which only carries the account when multi-session is on; the selectors to update are in `src/lib/identity.js`. Sources are never mixed, because after a Switch Role the address can still name the source account.
 
-When several of your accounts share an account ID (an IAM user and a role in the same account, say), the one whose role name matches the console wins.
+When several of your accounts share an account ID (an IAM user and a permission set in the same account, say), the one whose role name matches the console wins, and an IAM user session goes to the one that names no role. Until the console has said which one it is, AWS Hop does not remember the session for either.
 
 <br/>
 
@@ -121,6 +121,8 @@ Paste the file into the Import box, or load it. Each profile is mapped by what i
 Three optional keys are read as well: `tag`, `group` and `color` (a hex color). `env`, the key's name before tags were free-form, is read as `tag`. A profile whose name or tag reads like production (`prod`, `live`) is marked protected.
 
 Profiles that sign in to the same place are imported once. When `default`, `shop` and `terraform-shop` all point at one account, only `shop` comes in: any name wins over `default`, then the shortest. Profiles for accounts already in your list are not added again, and importing again never overwrites the tags, groups, colors and protection you set in AWS Hop.
+
+An account can be in the list under more than one sign-in method, so importing your SSO profiles next to the IAM user sign-ins you already have keeps both. The new entry copies the tag, group, color and protection of the one for the same account ID, and where the two have the same name, the console menu and the address bar add the method: `aws shop sso` opens the SSO one.
 
 Profiles that only hold access keys carry no account ID. The Import section has a command that looks every profile's account up with `aws sts get-caller-identity` and writes it in the import format: a shell loop for macOS and Linux, a PowerShell one for Windows, picked for your system and switchable. On macOS and Windows the result goes straight to the clipboard; paste it and merge.
 

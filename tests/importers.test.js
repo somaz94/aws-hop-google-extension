@@ -298,6 +298,20 @@ describe('mergeProfiles', () => {
     expect(present).toEqual([{ name: 'terraform-shop', reason: 'already in your list as Shop renamed' }]);
   });
 
+  test('a second sign-in method for a listed account copies its tag, color, group and protection', () => {
+    const edits = { tag: 'prod', color: '#123456', group: 'Shop', guarded: true };
+    const current = [iam('a', 'other', '111122223333'), iam('b', 'shop', '111122223333', edits)];
+    const sso = (extra) => normalizeProfile({ id: 'n', name: 'Shop', provider: 'sso', fields: { startUrl: 'https://example.awsapps.com/start', accountId: '111122223333', roleName: 'Admin' }, ...extra });
+    const { profiles, added } = mergeProfiles(current, [sso()]);
+    expect(added).toBe(1);
+    expect(profiles.slice(0, 2)).toEqual(current);
+    expect(profiles[2]).toEqual({ ...sso(), ...edits });
+    expect(mergeProfiles(current, [sso({ tag: 'admin' })]).profiles[2]).toMatchObject({ tag: 'admin', group: 'Shop', guarded: true });
+    expect(mergeProfiles(current, [sso({ name: 'elsewhere' })]).profiles[2]).toMatchObject({ tag: '', guarded: false });
+    const saml = normalizeProfile({ id: 's', name: 'shop', provider: 'custom-url', fields: { url: 'https://idp.example.com/aws' } });
+    expect(mergeProfiles(current, [saml]).profiles[2]).toBe(saml);
+  });
+
   test('reports what happened to each incoming profile, in import order', () => {
     const incoming = [iam('y', 'Data', '444455556666'), iam('x', 'shop', '111122223333'), iam('w', 'terraform-billing', '222233334444')];
     expect(mergeProfiles(existing, incoming).outcomes.map(({ profile, status, as }) => [profile.name, status, as])).toEqual([

@@ -3,7 +3,7 @@ import { formatAccountId } from '../lib/account.js';
 import { readableTextColor } from '../lib/color.js';
 import { detectIdentity, identityFromHost } from '../lib/identity.js';
 import { isOtherAccount } from '../lib/landing.js';
-import { matchProfile } from '../lib/match.js';
+import { resolveProfile } from '../lib/match.js';
 import { MSG } from '../lib/messages.js';
 import { profileColor, profileLabel } from '../lib/profile.js';
 import { createRecentStore, recentProfiles } from '../lib/recent.js';
@@ -150,6 +150,7 @@ export async function startGuard({
   let state = { identity: null, profile: null };
   let lastView;
   let badge = null;
+  let sessionProfileId = null;
 
   const send = workerSender(runtime);
   const sendBadge = () => send({ type: MSG.SET_BADGE, badge });
@@ -188,8 +189,14 @@ export async function startGuard({
 
   const update = () => {
     const identity = detectIdentity({ hostname, navInfo: readNavInfo(doc), doc });
-    const profile = matchProfile(profiles, identity);
+    const { profile, certain } = resolveProfile(profiles, identity);
     state = { identity, profile };
+    // Only a certain match: a session kept under the wrong sign-in method would open in place of the right one.
+    // The worker reads the session's address from the sender, so only the account is sent.
+    if (onSessionHost && certain && profile.id !== sessionProfileId) {
+      sessionProfileId = profile.id;
+      send({ type: MSG.SESSION_SEEN, profileId: profile.id });
+    }
     menu.refresh();
     const view = buildView(identity, profile, settings);
     const key = JSON.stringify(view);
@@ -200,8 +207,6 @@ export async function startGuard({
     title.set(view?.titlePrefix ?? null);
     badge = buildBadge(view, profile);
     sendBadge();
-    // The worker reads the session's address from the sender, so only the account is sent.
-    if (profile && onSessionHost) send({ type: MSG.SESSION_SEEN, profileId: profile.id });
     if (view) checkLanding();
   };
 

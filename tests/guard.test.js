@@ -172,6 +172,20 @@ describe('startGuard', () => {
     expect(seen()).toEqual(['prod']);
   });
 
+  test('with one account under two sign-in methods, reports the session only once it knows which one it is', async () => {
+    const seen = () => runtime.sent.filter((message) => message.type === MSG.SESSION_SEEN).map((message) => message.profileId);
+    const sso = normalizeProfile({ id: 'prod-sso', name: 'shop-prod', provider: 'sso', fields: { startUrl: 'https://example.awsapps.com/start', accountId: '111122223333', roleName: 'Admin' } });
+    await store.replaceAll([prod, sso]);
+    guard = await start({ hostname: '111122223333-abcd1234.us-east-1.console.aws.amazon.com' });
+    expect(guard.state.identity.source).toBe('host');
+    expect(seen()).toEqual([]);
+
+    document.documentElement.setAttribute(NAV_ATTR, JSON.stringify({ loginDisplayNameAccount: '111122223333', loginDisplayNameUser: 'AWSReservedSSO_Admin_0123abcd/jane' }));
+    guard.update();
+    guard.update();
+    expect(seen()).toEqual(['prod-sso']);
+  });
+
   describe('a tab opened for another account', () => {
     const SESSION_HOST = '111122223333-abcd1234.us-east-1.console.aws.amazon.com';
     const notice = () => document.querySelector(HOST_TAG)?.shadowRoot.querySelector('.notice') ?? null;

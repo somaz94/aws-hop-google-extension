@@ -65,6 +65,12 @@ describe('createMenu', () => {
     expect(box().classList.contains('right')).toBe(true);
   });
 
+  test('tells two sign-in methods of one account apart', () => {
+    const sso = normalizeProfile({ id: 'dev-sso', name: 'shop-dev', provider: 'sso', fields: { startUrl: 'https://example.awsapps.com/start', accountId: '111122223333', roleName: 'Admin' } });
+    show({ profiles: [dev, sso, prod] });
+    expect(rows()).toEqual([['shop-dev · IAM', 'current'], ['shop-dev · SSO', ''], ['prod · shop-prod', '']]);
+  });
+
   test('typing filters, arrows pick, Enter opens and closes', () => {
     show();
     type('sso');

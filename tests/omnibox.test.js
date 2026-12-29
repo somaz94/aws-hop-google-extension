@@ -67,6 +67,23 @@ describe('omniboxSuggestions', () => {
   });
 });
 
+describe('one account under two sign-in methods', () => {
+  const sso = account('prod-sso', 'shop-prod', { provider: 'sso', guarded: true, fields: { startUrl: 'https://example.awsapps.com/start', accountId: '111122223333', roleName: 'Admin' } });
+  const both = [prod, sso];
+
+  test('each suggestion names its method and opens the account it names', () => {
+    const suggestions = omniboxSuggestions(both, 'shop');
+    expect(suggestions.map(({ content }) => content)).toEqual(['shop-prod IAM', 'shop-prod SSO']);
+    expect(suggestions[1].description).toBe('<match>shop-prod · SSO</match> <dim>Protected account</dim>');
+    expect(suggestions.map(({ content }) => resolveOmnibox(both, content, CONFIRM).profile)).toEqual(both);
+    expect(defaultDescription('shop-prod sso', { profile: sso, blocked: null }, both)).toBe('Open shop-prod · SSO');
+  });
+
+  test('the bare name still opens the first of them', () => {
+    expect(resolveOmnibox(both, 'shop-prod', CONFIRM).profile).toBe(prod);
+  });
+});
+
 describe('createOmnibox', () => {
   async function setup(settings = DEFAULT_SETTINGS) {
     const sync = createFakeStorage();

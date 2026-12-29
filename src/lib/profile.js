@@ -82,9 +82,19 @@ export function fieldValues(entries) {
   return values;
 }
 
-/** "tag · name", or just the name: how an account is named on the console label, its menu and the address bar. */
-export function profileLabel(profile) {
-  return profile.tag ? `${profile.tag} · ${profile.name}` : profile.name;
+/** The sign-in method's short name when another of `profiles` has the same name, as one account kept under two methods does; else null. */
+export function methodHint(profile, profiles) {
+  const name = profile.name.toLowerCase();
+  const shared = profiles.some((other) => other.id !== profile.id && other.name.toLowerCase() === name);
+  return shared ? getProvider(profile.provider)?.short ?? null : null;
+}
+
+/**
+ * "tag · name", or just the name: how an account is named on the console label, its menu and the address bar.
+ * A list passes its `profiles`, so accounts with the same name also show their sign-in method.
+ */
+export function profileLabel(profile, profiles = []) {
+  return [profile.tag, profile.name, methodHint(profile, profiles)].filter(Boolean).join(' · ');
 }
 
 /** The second line of an account row: the sign-in method as the caller words it, the account ID and, unless a heading names it, the group. */

@@ -60,11 +60,11 @@ export function createMenu(root, { onOpen, onCollapse }) {
     profiles.forEach((profile, index) => {
       const row = doc.createElement('li');
       row.className = ['row', index === selected && 'selected', profile.id === confirmingId && 'confirming'].filter(Boolean).join(' ');
-      row.title = [profileLabel(profile), formatAccountId(profileAccount(profile) ?? '')].filter(Boolean).join(' · ');
+      row.title = [profileLabel(profile, data.profiles), formatAccountId(profileAccount(profile) ?? '')].filter(Boolean).join(' · ');
       const dot = doc.createElement('span');
       dot.className = 'dot';
       dot.style.background = profileColor(profile);
-      const name = Object.assign(doc.createElement('span'), { className: 'name', textContent: profileLabel(profile) });
+      const name = Object.assign(doc.createElement('span'), { className: 'name', textContent: profileLabel(profile, data.profiles) });
       let meta = '';
       if (profile.id === confirmingId) meta = t('popup.confirmOpen');
       else if (profile.id === data.currentId) meta = t('popup.current');

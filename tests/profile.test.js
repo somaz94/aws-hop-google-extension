@@ -1,6 +1,6 @@
 import { describe, test, expect } from '@jest/globals';
 import {
-  buildProfileUrl, fieldValues, GROUP_MAX, NAME_MAX, normalizeProfile, profileAccount, profileColor, profileLabel, profileMeta, profileRoles, profileTarget, sameTargetAs, validateProfile,
+  buildProfileUrl, fieldValues, GROUP_MAX, methodHint, NAME_MAX, normalizeProfile, profileAccount, profileColor, profileLabel, profileMeta, profileRoles, profileTarget, sameTargetAs, validateProfile,
 } from '../src/lib/profile.js';
 import { colorFor, TAG_MAX } from '../src/lib/tag.js';
 
@@ -102,6 +102,14 @@ describe('labels', () => {
   test('the tag goes in front of the name when there is one', () => {
     expect(profileLabel(account({ tag: 'prod' }))).toBe('prod · shop-prod');
     expect(profileLabel(account())).toBe('shop-prod');
+  });
+
+  test('in a list, accounts with the same name also show their sign-in method', () => {
+    const iam = account({ id: 'a', tag: 'prod' });
+    const role = account({ id: 'b', name: 'Shop-Prod', provider: 'switch-role', fields: { account: '111122223333', roleName: 'Admin' } });
+    const other = account({ id: 'c', name: 'shop-dev' });
+    expect([iam, role, other].map((profile) => profileLabel(profile, [iam, role, other]))).toEqual(['prod · shop-prod · IAM', 'Shop-Prod · ROLE', 'shop-dev']);
+    expect(methodHint({ ...iam, provider: 'nope' }, [iam, role])).toBeNull();
   });
 
   test('the meta line joins whichever of method, account and group are set', () => {

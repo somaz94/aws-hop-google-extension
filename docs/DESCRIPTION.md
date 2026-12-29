@@ -33,9 +33,9 @@ Your accounts, your labels
 - A long list stays manageable in the options: laid out by group, searchable, with drag to reorder or regroup, and the tag, group or protection of many accounts changed at once
 - Type to filter in the popup, then arrow keys and Enter; Alt+Shift+A opens it. Recently opened accounts come first, and protected accounts can be set to need a second Enter
 - Or skip the popup: type aws and an account name in the address bar
-- With the console's multi-session support, an account that is already signed in opens straight in its own session instead of the session picker
+- With the console's multi-session support, an account that is already signed in opens straight in its own session instead of the session picker, and one account listed under both IAM user sign-in and SSO keeps a session for each
 - Import from ~/.aws/config, one entry per account however many profiles point at it, from an aws-extend-switch-roles configuration, or from a JSON export, with a preview where you leave out the accounts you do not want
-- A ready-to-copy command for macOS, Windows (PowerShell) and Linux that looks up the account ID of every AWS CLI profile
+- For AWS CLI profiles that hold only access keys, a ready-to-copy command for macOS, Windows (PowerShell) and Linux that looks up their account IDs
 - Accounts sync across your Chrome browsers
 - English and Korean, in a light or dark theme or following your system
 
